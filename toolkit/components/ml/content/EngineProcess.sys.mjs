@@ -260,6 +260,10 @@ export const FEATURES = {
   "agent-monitor-setup": {
     engineId: "agent-monitor-setup-engine",
   },
+  // see browser/components/aiwindow/models/agents/Research.sys.mjs
+  "agent-research": {
+    engineId: "agent-research-engine",
+  },
   // see browser/components/aiwindow/models/search/SearchAgent.sys.mjs
   "search-answer-generation": {
     engineId: "smart-openai",

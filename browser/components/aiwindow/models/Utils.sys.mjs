@@ -207,6 +207,8 @@ export const MODEL_FEATURES = Object.freeze({
   // agents
   AGENT_MONITOR: "agent-monitor",
   AGENT_MONITOR_SETUP: "agent-monitor-setup",
+  // Research agent (inline prompts until bug 2046839 lands RS records)
+  AGENT_RESEARCH: "agent-research",
   // search agent
   SEARCH_ANSWER_GENERATION: "search-answer-generation",
   // aitab structured-page generation
@@ -241,6 +243,7 @@ export const PURPOSES = Object.freeze({
   CONVERSATION_STARTERS_SIDEBAR: "convo-starters-sidebar",
   // agents
   MONITOR: "monitor",
+  RESEARCH: "research",
   // aitab structured-page generation
   AITAB: "aitab",
   WIDGET_GENERATION: "widget-generation",
@@ -284,6 +287,7 @@ export const FEATURE_MAJOR_VERSIONS = Object.freeze({
   // agents
   [MODEL_FEATURES.AGENT_MONITOR]: 2,
   [MODEL_FEATURES.AGENT_MONITOR_SETUP]: 1,
+  [MODEL_FEATURES.AGENT_RESEARCH]: 1,
   // search agent
   [MODEL_FEATURES.SEARCH_ANSWER_GENERATION]: 1,
   // aitab structured-page generation. Paired with the `version` major in
