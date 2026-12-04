@@ -497,3 +497,47 @@ add_task(async function test_command_selection_submits_localized_keyword() {
 
   await cleanup();
 });
+
+/**
+ * Opens the command palette with the research pref set and returns the ids
+ * of the listed commands.
+ *
+ * @param {boolean} researchEnabled - Value of the research pref
+ * @returns {Promise<string[]>} Listed command ids
+ */
+async function getPaletteCommandIds(researchEnabled) {
+  await SpecialPowers.pushPrefEnv({
+    set: [["browser.smartwindow.research.enabled", researchEnabled]],
+  });
+  const { win, sidebarBrowser } = await openAIWindowWithSidebar();
+
+  try {
+    await typeInSmartbar(sidebarBrowser, "/");
+    await waitForPanelOpen(sidebarBrowser);
+    const groups = await getCommandGroups(sidebarBrowser);
+    return groups.flatMap(group => group.items.map(item => item.id));
+  } finally {
+    await BrowserTestUtils.closeWindow(win);
+    await SpecialPowers.popPrefEnv();
+  }
+}
+
+add_task(async function test_research_listed_when_pref_on() {
+  const ids = await getPaletteCommandIds(true);
+
+  Assert.deepEqual(
+    ids,
+    ["watch", "research"],
+    "The palette lists /research after /watch when research is enabled"
+  );
+});
+
+add_task(async function test_research_hidden_when_pref_off() {
+  const ids = await getPaletteCommandIds(false);
+
+  Assert.deepEqual(
+    ids,
+    ["watch"],
+    "The palette only lists /watch when research is disabled"
+  );
+});

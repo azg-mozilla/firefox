@@ -58,7 +58,6 @@ add_task(async function test_monitor_command_prefills_condition() {
   try {
     const { conversation, seeded, assistantMessages } = makeConversationStub();
     const handled = AgentUI.tryHandleCommand({
-      command: AGENT_COMMANDS.WATCH,
       value: `${WATCH_COMMAND} the price drops below $200`,
       contextPageUrl: "https://example.com/product",
       conversation,
@@ -127,7 +126,6 @@ add_task(async function test_monitor_command_rejects_non_watchable_page() {
       };
 
       const handled = AgentUI.tryHandleCommand({
-        command: AGENT_COMMANDS.WATCH,
         value: `${WATCH_COMMAND} the price drops`,
         contextPageUrl,
         conversation,
@@ -163,7 +161,6 @@ add_task(async function test_monitor_command_seeds_blank_url_in_full_page() {
   try {
     const { conversation, seeded, l10nMessages } = makeConversationStub();
     const handled = AgentUI.tryHandleCommand({
-      command: AGENT_COMMANDS.WATCH,
       value: `${WATCH_COMMAND} the price drops`,
       contextPageUrl: "about:firefoxview#history",
       conversation,
@@ -467,8 +464,7 @@ add_task(async function test_model_is_told_about_edits_made_outside_chat() {
   }
 });
 
-// The region gate has to stop the command before it reaches a handler, both
-// for an explicit palette pick and for a `/watch` the user typed by hand.
+// The region gate has to stop the command before it reaches a handler.
 add_task(async function test_watch_command_ignored_in_unsupported_region() {
   await SpecialPowers.pushPrefEnv({
     set: [
@@ -479,40 +475,33 @@ add_task(async function test_watch_command_ignored_in_unsupported_region() {
   await MonitorAgent._resetForTesting();
 
   try {
-    for (const command of [AGENT_COMMANDS.WATCH, undefined]) {
-      const { conversation, assistantMessages, l10nMessages } =
-        makeConversationStub();
-      let seededCard = false;
-      conversation.addUIToolToCurrentMessage = () => {
-        seededCard = true;
-      };
+    const { conversation, assistantMessages, l10nMessages } =
+      makeConversationStub();
+    let seededCard = false;
+    conversation.addUIToolToCurrentMessage = () => {
+      seededCard = true;
+    };
 
-      const handled = AgentUI.tryHandleCommand({
-        command,
-        value: `${WATCH_COMMAND} the price drops`,
-        contextPageUrl: "https://example.com/product",
-        conversation,
-      });
+    const handled = AgentUI.tryHandleCommand({
+      value: `${WATCH_COMMAND} the price drops`,
+      contextPageUrl: "https://example.com/product",
+      conversation,
+    });
 
-      const label = command ? "a palette pick" : "typed input";
-      Assert.ok(
-        !handled,
-        `The /watch command is not handled in an unsupported region for ${label}`
-      );
+    Assert.ok(
+      !handled,
+      "The /watch command is not handled in an unsupported region"
+    );
 
-      // The handler is async, so give it a turn before asserting it never ran.
-      await Promise.resolve();
+    // The handler is async, so give it a turn before asserting it never ran.
+    await Promise.resolve();
 
-      Assert.ok(
-        !seededCard,
-        `No watch card is seeded in an unsupported region for ${label}`
-      );
-      Assert.deepEqual(
-        [...assistantMessages, ...l10nMessages],
-        [],
-        `No chat message is added in an unsupported region for ${label}`
-      );
-    }
+    Assert.ok(!seededCard, "No watch card is seeded in an unsupported region");
+    Assert.deepEqual(
+      [...assistantMessages, ...l10nMessages],
+      [],
+      "No chat message is added in an unsupported region"
+    );
   } finally {
     await MonitorAgent._resetForTesting();
     await SpecialPowers.popPrefEnv();
@@ -541,7 +530,6 @@ add_task(async function test_watch_command_handled_in_secondary_region() {
   try {
     const { conversation, seeded } = makeConversationStub();
     const handled = AgentUI.tryHandleCommand({
-      command: AGENT_COMMANDS.WATCH,
       value: `${WATCH_COMMAND} the price drops`,
       contextPageUrl: "https://example.com/product",
       conversation,
@@ -579,7 +567,6 @@ add_task(async function test_watch_command_ignored_when_agent_disabled() {
     };
 
     const handled = AgentUI.tryHandleCommand({
-      command: AGENT_COMMANDS.WATCH,
       value: `${WATCH_COMMAND} the price drops`,
       contextPageUrl: "https://example.com/product",
       conversation,
@@ -703,4 +690,69 @@ add_task(async function test_invalid_localized_keyword_is_ignored() {
   );
 
   Assert.ok(!handled, "A keyword with spaces is not registered");
+});
+
+const PREF_RESEARCH_ENABLED = "browser.smartwindow.research.enabled";
+
+/**
+ * Submits /research input to AgentUI with startResearch stubbed.
+ *
+ * @param {boolean} researchEnabled - Value of the research pref
+ * @param {string} value - Typed smartbar input
+ * @returns {Promise<{handled: boolean, startResearch: object, conversation: object}>}
+ */
+async function submitResearchCommand(researchEnabled, value) {
+  const { ResearchAgent } = ChromeUtils.importESModule(
+    "moz-src:///browser/components/aiwindow/models/agents/ResearchAgent.sys.mjs"
+  );
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      [PREF_AGENT_ENABLED, true],
+      [PREF_RESEARCH_ENABLED, researchEnabled],
+    ],
+  });
+  const startResearch = sinon.stub(ResearchAgent, "startResearch").resolves();
+
+  try {
+    const { conversation } = makeConversationStub();
+    const handled = AgentUI.tryHandleCommand({
+      value,
+      contextPageUrl: "https://example.com/product",
+      conversation,
+    });
+    return { handled, startResearch, conversation };
+  } finally {
+    startResearch.restore();
+    await SpecialPowers.popPrefEnv();
+  }
+}
+
+add_task(async function test_research_command_starts_research() {
+  const { handled, startResearch, conversation } = await submitResearchCommand(
+    true,
+    "/research camping gear"
+  );
+
+  Assert.ok(handled, "The /research command is handled");
+  Assert.ok(startResearch.calledOnce, "startResearch is called once");
+  Assert.equal(
+    startResearch.firstCall.args[0].query,
+    "camping gear",
+    "startResearch receives the topic typed after /research"
+  );
+  Assert.equal(
+    startResearch.firstCall.args[0].conversation,
+    conversation,
+    "startResearch receives the conversation"
+  );
+});
+
+add_task(async function test_research_command_ignored_when_pref_off() {
+  const { handled, startResearch } = await submitResearchCommand(
+    false,
+    "/research camping gear"
+  );
+
+  Assert.ok(!handled, "The /research command is not handled");
+  Assert.ok(startResearch.notCalled, "startResearch is not called");
 });
